@@ -237,6 +237,9 @@ export function installGlass(app: App) {
     window.removeEventListener('resize', schedule); document.removeEventListener('click', schedule, true)
     scenes.forEach(scene => scene.dispose()); scenes.clear()
   }
-  app.mixin({ mounted() { if (this === this.$root) start() }, beforeUnmount() { if (this === this.$root) stop() } })
+  // Element Plus message boxes share this app context but have their own root.
+  // Their unmount must not dispose the application's glass scenes.
+  app.mixin({ mounted() { if (this === this.$root && !active) start() } })
+  app.onUnmount(stop)
   if (import.meta.hot) import.meta.hot.dispose(stop)
 }

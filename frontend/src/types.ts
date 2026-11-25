@@ -6,3 +6,5 @@ export interface TrackComment { id:EntityId; trackId:EntityId; userId:EntityId; 
 export interface TrackShare { token:string; expiresAt:string }
 export interface SharedTrack { id:EntityId; title:string; username:string; audioUrl:string; coverUrl?:string; styleTags?:string; duration?:number; modelVersion?:string; createdAt:string }
 export interface PageData<T>{items:T[];total:number;page:number;pageSize:number}
+export interface TemplateInput { title:string; prompt:string; style:string; mood:string; model:string }
+export interface InspirationTemplate extends TemplateInput { id?:EntityId; createdAt?:string; updatedAt?:string }

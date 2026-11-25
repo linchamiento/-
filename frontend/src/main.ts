@@ -2,4 +2,5 @@ import {createApp} from 'vue';import {createPinia} from 'pinia';import ElementPl
 import './assets/reference-workbench.css'
 import './assets/auth-fixes.css'
 import './assets/create-left-glass.css'
+import './assets/discovery.css'
 const app=createApp(App);installGlass(app);app.use(createPinia()).use(router).use(ElementPlus).mount('#app')

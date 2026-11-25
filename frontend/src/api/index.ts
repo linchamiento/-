@@ -1,4 +1,5 @@
 import http from './http'; import type {MusicTask,PageData,Track,User,EntityId,TrackComment,TrackShare,SharedTrack} from '../types'
+import type { InspirationTemplate, TemplateInput } from '../types'
 export { sunoApi } from './suno'
 export const api={
  recentAccounts:()=>http.get<any,Array<{username:string;email:string}>>('/auth/recent-accounts'),
@@ -11,4 +12,8 @@ export const api={
  deleteComment:(id:EntityId,commentId:EntityId)=>http.delete(`/music-library/${id}/comments/${commentId}`),
  createShare:(id:EntityId)=>http.post<any,TrackShare>(`/music-library/${id}/share`),
  sharedTrack:(token:string)=>http.get<any,SharedTrack>(`/music-library/share/${encodeURIComponent(token)}`),
+ personalTemplates:(params:{q?:string;style?:string;mood?:string;page?:number;pageSize?:number})=>http.get<any,PageData<InspirationTemplate>>('/templates/mine',{params}),
+ createTemplate:(value:TemplateInput)=>http.post<any,InspirationTemplate>('/templates/mine',value),
+ updateTemplate:(id:EntityId,value:TemplateInput)=>http.put<any,InspirationTemplate>(`/templates/mine/${id}`,value),
+ deleteTemplate:(id:EntityId)=>http.delete(`/templates/mine/${id}`),
 }

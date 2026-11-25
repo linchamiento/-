@@ -12,6 +12,10 @@
 }
 /* Bounded opaque content layers are the live input to the official engine. */
 .glass-host { isolation: isolate; }
+/* Keep controls usable while the SDK rebuilds shapes after a dialog closes,
+ * and when GPU rendering or the surface budget requires the CSS fallback. */
+body:has(#app) .lg-surface:not([style*="clip-path"]),
+body:has(#app) [data-lg-shape]:not([style*="clip-path"]) { visibility: visible; }
 .glass-scene-content { position: absolute; inset: 0; pointer-events: none; z-index: -1; border-radius: inherit;
   background: url('/backgrounds/dark-dune.webp') center/cover no-repeat fixed,
     radial-gradient(ellipse at 5% 100%,#e6ece5 0%,transparent 58%),radial-gradient(ellipse at 95% 0%,#eee8df 0%,transparent 55%),#fafaf7; }

@@ -788,3 +788,98 @@ Docker Engine 及 Docker Compose v2；本地构建还需要 Maven、JDK 21、Nod
 
 1. 在 `2026/11/17-bug修复` 分支继续维护；本次未合并 main。
 2. 本发布记录推送后核对最终 SHA；合并或创建 PR 按用户后续要求执行。
+
+## Docker 项目启动（2026-11-25）
+
+- 原因与目标：用户要求在 Docker 启动当前声序项目，恢复 `http://localhost:8098` 访问。
+- 完成标准：四个服务运行，MySQL、Redis、后端健康；首页 HTTP 200，前端代理健康接口 HTTP 200 / UP。
+- 修改边界：复用现有部署，维护两层 AGENTS.md；不修改业务代码、部署配置、凭据，不删除数据卷，不执行 Git 远程操作。
+- 工具和数据流：使用已有 PowerShell、Docker CLI / Compose；8098 Nginx 将健康请求转发至 8090 后端，后端连接 MySQL / Redis。本会话无 codebase-memory-mcp，仅定向读取配置及说明。
+- 初始复现：Docker Desktop 引擎未运行，CLI 提示 Linux Engine 管道不存在；启动前 Git 工作区干净，`docker compose config --quiet` 通过。
+- 存储检查与用户选择：原 `docker_data.vhdx` 位于 C 盘，17715691520 字节；用户已明确授权先迁移到 `D:\codexagent\docker`。停止状态下已复制到 D 盘 `disk/docker_data.vhdx`，双盘 SHA-256 均为 `9FB5E295EDFC08ACAA862D7BDAFFCC40635DB72CE9F526D739B97E6AEA701639`。
+- 备份与配置：`D:\codexagent\docker-migration-20261125` 保留原 Docker 设置、两层文档、校验及非敏感验收结果；Docker 设置仅新增 `CustomWslDistroDir` 指向 D 盘，原有设置变化数为 0。
+- 迁移验收：活动数据盘 `D:\codexagent\docker\disk\docker_data.vhdx`，引擎盘 `D:\codexagent\docker\main\ext4.vhdx`；docker-desktop 的 WSL 注册路径为 D 盘 `main`。Docker 日志、活动盘文件锁与写入、WSL 路径共同确认新位置生效；原有 9 个容器和 6 个数据卷均保留，其他项目容器未启动。
+- 原盘归档：服务验收后，将未被占用的 C 盘原始数据盘移至上述备份目录的 `docker_data.before.vhdx`；归档 SHA-256 与迁移前完全一致。原 C 盘数据及引擎 VHDX 均已不存在，不保留 C 盘大文件副本。
+- 启动与访问验收：执行 `docker compose start --wait --wait-timeout 180` 退出 0；4 个项目容器 running，MySQL、Redis、后端 healthy。`http://localhost:8098/` 返回 HTTP 200 / HTML；8098 代理及 8090 直连 `/actuator/health` 均返回 HTTP 200 / UP。PowerShell 对非文本响应按 UTF-8 解码后解析 JSON。
+- 当前限制：仅验证数据迁移、已有部署启动及 HTTP 健康，未重建镜像，未执行真实登录、播放或收费生成；不读取或打印 `.env` 内容。Docker 轻量设置和日志仍保存在原用户目录。
+
+### 多步骤任务记录
+
+| 步骤 | 预期结果 | 验证方法 | 状态 |
+|---|---|---|---|
+| 启动前检查 | 明确目标、环境和数据位置 | 规则、部署文档、Git、Compose、引擎和磁盘检查 | 已完成 |
+| 存储选择及启动 | 四个服务运行并保留数据 | 用户授权、双盘及归档 SHA-256 一致、WSL D 盘位置、原有容器及卷、Compose 退出 0 | 已完成 |
+| 访问验收 | 首页与后端代理健康可用 | 首页 HTTP 200，代理与直连健康接口均 HTTP 200 / UP | 已完成 |
+
+### 当前进度
+
+| 任务 | 进度 | 状态 | 已完成内容 | 验证结果 | 下一步 |
+|---|---:|---|---|---|---|
+| Docker 数据迁移及项目启动 | 100% | 已完成 | 迁移数据及引擎盘、归档原盘、启动四个服务并完成 HTTP 验收 | SHA-256 一致；D 盘生效；3 个服务 healthy；首页 200，健康 UP | 通过 8098 使用项目 |
+
+### 下一步计划与本次修改记录
+
+- 修改原因与目标：用户明确选择先将 Docker 数据迁移到指定 D 盘，再启动项目。
+- 影响范围：本文件、外层 AGENTS.md、Docker 设置单项、数据与引擎盘路径及 D 盘原盘备份；项目代码、Compose、凭据和镜像均未修改。
+- 验证方式：Compose 配置与启动、迁移前后及原盘归档 SHA-256、WSL 路径、文件占用与日志、原容器/卷和 HTTP 验收通过；`git diff --check` 通过，内层仅 AGENTS.md 变更。
+- 验收资料：备份目录的 `migration-verification.json`、`runtime-verification.json`、`http-verification.json` 及三份 SHA-256 文件；不含环境文件或认证信息。
+- 下一步计划：直接通过 `http://localhost:8098` 使用；停止时在当前内层项目目录执行 `docker compose stop`，保留容器与数据卷。本次迁移启动任务无需继续修改。
+
+## 模型广场与灵感模板库（2026-11-25）
+
+- 原因与目标：用户要求补全两个导航入口，并确认沿用本站视觉；模型为 V6 / V6 Wild / V6 Mini，灵感社区为内置精选和账号私有模板库。
+- 已确认业务：模板仅保存标题、描述、风格、情绪、模型；支持增删改查、复制、另存、套用和简易创作保存。套用前确认草稿替换，模型切换保留草稿；不自动生成、不扣费，不增加社交或音色广场。
+- 技术、目录和数据流：现有 Vue 页面 / API / 类型、主题及玻璃组件 → Spring Boot 认证 API / MyBatis Plus → V11 新增个人模板表；复用 sessionStorage 一次性传入创作，不保存上传及音色引用。
+- 修改边界：仅相关页面、导航、创作衔接、个人模板接口/表、必要测试和文档；保留已有未提交 AGENTS.md 部署记录，不改凭据、历史迁移、其他业务数据或远程 Git。
+- 发现和工具：无 codebase-memory-mcp，定向读取已定位入口和依赖。UI/UX 技能脚本目录为失效占位文件，采用已读取规范及现有主题；浏览器使用 Orca CLI。现有 Maven 镜像用于后端测试，缓存留在 Docker D 盘。
+- 完成标准：新增功能、账号隔离、持久化、草稿确认及异常数据处理通过；1440 / 768 / 375px 无横向溢出且与本站风格一致；构建、测试、数据库备份和 8098 Docker 验收通过。
+
+### 当前进度
+
+| 任务 | 进度 | 状态 | 已完成内容 | 下一步 |
+|---|---:|---|---|---|
+| 模型广场与灵感模板库 | 100% | 已完成 | 三模型页、内置及私有模板、V11、草稿保护、测试与 8098 部署验收 | 直接使用两个站内入口 |
+
+| 步骤 | 预期结果 | 验证方法 | 状态 |
+|---|---|---|---|
+| 后端及数据 | 个人模板隔离并持久化 | 9 个 Maven verify 测试、V11 生效、真实两账号隔离/校验/分页/持久化/CSRF 回归通过 | 已完成 |
+| 前端及衔接 | 两页可用、套用正确并保护草稿 | 生产构建、presets/glass smoke；模板编辑删除另存、草稿取消与替换及键盘/错误重试通过 | 已完成 |
+| 部署及视觉 | 8098 展示完整功能并与本站一致 | D 盘数据库备份校验、Docker、1440/768/375px 截图、两页 HTTP 200、健康 UP | 已完成 |
+
+### 本次修改记录与下一步
+
+- 实现范围：新增 ModelsView / InspirationView、TemplateEditor、共享模型及草稿白名单工具、专用 discovery 样式；修改导航/路由/API/类型和创作衔接；新增个人模板 DTO / Entity / Mapper / Service 和 V11。保留原六个精选模板响应，新增四个 mine 接口；接口说明追加到 `doc/API功能文档.md`。
+- 测试和构建：后端新增 7 个服务测试及 2 个控制器测试，Docker Maven `verify` 已通过；仅新增 test scope 的 starter-test，Docker 构建执行测试。前端生产构建、`npm run test:presets`、`npm run test:glass`、UTF-8 和 `git diff --check` 均通过，无新增生产依赖。
+- 真实 API 验收：两个临时账号验证新建/裁剪字段/未知字段不改变归属、搜索与风格/情绪组合、字符串 ID、跨账号列表隔离及编辑删除 404、CSRF 拒绝、非法字段及模型 400、分页 12+1、50 上限、数据库持久化与删除；模板操作后积分仍 100，临时账号及其积分流水和模板已清理。
+- 浏览器验收：通过 Orca CLI 在独立 `127.0.0.1:8098` 来源验证模型选择只改模型且传递一次消费、取消替换完整保留草稿、确认模板后清除旧歌词/来源/音色及隐藏高级参数、简易创作保存预填、刷新持久化、编辑/确认删除、精选搜索空态及清除、另存个人模板、Tab 左右键焦点、网络失败及重试；保留原 localhost 来源。恢复原草稿/sessionStorage、原视口，并以 CSRF 正常注销验证登录。
+- 视觉和局部修正：复用湖景、深色玻璃、银灰文本、原控件和主题变量；两页在 1440 / 768 / 375px 的 scrollWidth 分别等于视口，无横向溢出。375px 关键按钮至少 44px，编辑框 16px 输入，三个选择器均 310px 宽且 V6 文字可见，弹窗底部保存按钮位于视口内。模板标题跳过 SDK 按钮几何，避免标题被缩成小胶囊。
+- 原因修复：确认弹窗关闭时 Element Plus 的独立 root 触发原全局 beforeUnmount，错误销毁全部玻璃场景；已将清理改为 `app.onUnmount(stop)`，场景仍按原 mounted 启动。增加形状未就绪时的可见 CSS 降级；实际复验关闭模型/确认弹窗后场景数仍大于零、导航及按钮保持可见，原创作/作品库和播放器正常渲染。
+- 数据备份及交付：部署前保存 `D:\codexagent\discovery-20261125\database-before.sql`（24313 字节，SHA-256 `0fe97b376f85bfbeb152dfc2bbd3cd223612bfe82012002a6fdf780d605efd84`）；V11 已应用。前后端镜像构建并部署成功，四个服务 running，MySQL/Redis/后端 healthy；`/models`、`/inspiration` 均 HTTP 200，代理健康 HTTP 200 / UP。MySQL / Redis / uploads 数据卷保留。
+- 数据及资料：原 users / tasks / tracks / credits 数量与部署前一致，测试数据全部清理，演示账号积分仍 80；未调用收费生成。截图、api-verification.json、browser-interactions.json、browser-final-checks.json、layout-checks.json、editor-final-checks.json、final-verification.json、browser-restored.json 等保存在上述 D 盘目录；备份只在本机，不提交仓库。
+- 当前限制：保留原 Element Plus 大 chunk 构建提示及现有依赖审计提示；未做依赖升级，不执行真实收费生成或新增音频播放回归。个人模板仅本人可见，无点赞评论或公开发布。未提交或推送 Git。
+- 下一步计划：直接通过站内模型广场和灵感社区使用；此任务已达到验收要求。后续新增模型能力或社交功能按独立需求处理。
+
+## 模型广场与灵感社区初版 GitHub 发布（2026-11-25）
+
+- 原因与目标：用户明确要求推送本轮初版，并命名“2026.11.25 模型广场 灵感社区初版”；Git 分支名不能含空格，使用 `2026.11.25-模型广场-灵感社区初版`，从当前 `2026/11/17-bug修复` 的 `943e009` 创建。
+- 范围及数据流：本轮模型广场、个人模板库、创作草稿衔接、玻璃生命周期修复、V11、测试和相关文档共 28 文件 → 定向暂存 → 敏感值扫描 → 提交及 HTTPS 推送 → 本地/远端 SHA 验收。不上传环境文件、数据库、备份、依赖或构建产物，不改 main、不强制推送。
+- 工具与预检：Git、已有 gh / 系统 keyring；`gh auth status` 及只读账号查询通过，账号 linchamiento；SSH publickey 不可用，复用 origin HTTPS。新分支本地及远端均不存在；无预先暂存内容。
+- 验证：沿用此前已通过的 9 个后端测试、生产构建、Docker、真实接口及三档浏览器验收；本轮 `npm run test:presets`、`npm run test:glass`、`git diff --check` 通过，`.env`、依赖和构建产物忽略规则生效。
+
+### 当前进度
+
+| 任务 | 进度 | 状态 | 已完成内容 | 下一步 |
+|---|---:|---|---|---|
+| 初版 GitHub 发布 | 40% | 进行中 | 登录及分支预检、范围/忽略规则/测试核验 | 暂存扫描、提交推送和远端验收 |
+
+| 步骤 | 预期结果 | 验证方法 | 状态 |
+|---|---|---|---|
+| 发布预检 | 凭据与分支可用、范围明确 | gh、refs、status、测试和 diff | 已完成 |
+| 定向提交推送 | 新分支包含已验证初版 | 暂存文件、敏感值扫描及 push | 进行中 |
+| 远端验收 | SHA 一致、内层工作区干净 | ls-remote、HEAD 和 status | 待评估 |
+
+### 本次修改记录与下一步
+
+- 影响范围：上述 28 个相关文件及两层维护文档；外层 AGENTS.md 不属于本 Git 仓库，仅本机保留。
+- 当前限制：尚未提交或推送，沿用此前功能验收中的收费生成未实测限制。
+- 下一步计划：敏感值扫描通过后提交到指定新分支并推送，核对远端 SHA 和工作区，再记录发布结果。

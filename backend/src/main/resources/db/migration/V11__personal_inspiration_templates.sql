@@ -1,0 +1,13 @@
+CREATE TABLE inspiration_template (
+  id BIGINT PRIMARY KEY,
+  user_id BIGINT NOT NULL,
+  title VARCHAR(80) NOT NULL,
+  prompt VARCHAR(2000) NOT NULL,
+  style VARCHAR(80) NOT NULL,
+  mood VARCHAR(40) NOT NULL,
+  model VARCHAR(40) NOT NULL,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3),
+  CONSTRAINT fk_template_user FOREIGN KEY (user_id) REFERENCES `user`(id),
+  KEY idx_template_user_updated (user_id, updated_at DESC, id DESC)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

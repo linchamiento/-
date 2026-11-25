@@ -611,3 +611,26 @@ Authorization: Bearer <SUNO_API_KEY>
 - 不要将 `pending:` 占位 ID 传给上游查询接口。
 - 生产部署必须启用 HTTPS、设置 `COOKIE_SECURE=true`，并替换默认数据库密码和 JWT 密钥。
 
+## 15. 模型广场与灵感模板库（2026-11-25）
+
+登录后访问 `/models` 选择现有 V6、V6 Wild、V6 Mini；访问 `/inspiration` 浏览内置精选和个人模板。切换模型只修改当前草稿的模型，套用模板需确认替换已有草稿，随后进入简易创作并清除旧的歌词、音频来源、克隆音色和高级参数。以上操作不自动生成或扣积分。
+
+### 15.1 内置精选
+
+`GET /api/v1/templates` 继续公开返回现有六个模板，原 `title / prompt / style / mood` 格式不变。前端默认模型为 `suno-v6`，可将精选另存为个人模板。
+
+### 15.2 个人模板
+
+以下接口要求登录；写操作沿用 `SHENGXU_TOKEN` Cookie 与 `X-XSRF-TOKEN` 防护。模板归属取自会话，不接受客户端指定拥有者；跨账号编辑或删除返回 404。沿用 `{success,data,message}` 响应封装，所有实体 ID 为字符串。
+
+| 方法与路径 | 功能 | 参数或返回 |
+|---|---|---|
+| `GET /api/v1/templates/mine` | 搜索个人模板 | `q` 搜索标题或描述，`style`、`mood` 精确筛选；`page=1`、`pageSize=12`，上限 50；返回 `items,total,page,pageSize` |
+| `POST /api/v1/templates/mine` | 新建 | 接收五项模板字段，返回保存后的模板 |
+| `PUT /api/v1/templates/mine/{id}` | 编辑 | 同新建字段，整条更新本人的模板 |
+| `DELETE /api/v1/templates/mine/{id}` | 删除 | 返回 `data=null`；不存在或不属于本人返回 404 |
+
+五项字段：`title` 必填且不超过 80 字符，`prompt` 必填且不超过 2000，`style` 必填且不超过 80，`mood` 必填且不超过 40；保存时去除首尾空白。`model` 可省略或留空，默认 `suno-v6`，否则仅允许 `suno-v6`、`suno-v6-wild`、`suno-v6-mini`。空白必填字段、未知模型、非正分页或超过 200 字符的搜索返回 400。
+
+模板响应包含 `id,title,prompt,style,mood,model,createdAt,updatedAt`；列表按 `updatedAt DESC,id DESC` 排序。个人模板由 V11 迁移新增的 `inspiration_template` 表持久化，不公开给其他账号；不包含歌词、上传音频、音色引用或高级参数。简易创作页可预填当前内容并保存为模板。
+

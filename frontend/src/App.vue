@@ -4,7 +4,7 @@ import GlassDropdownMenu from './components/glass/GlassDropdownMenu.vue'
 import GlassDropdownItem from './components/glass/GlassDropdownItem.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { Bell, MagicStick, Headset, MoreFilled } from '@element-plus/icons-vue'
+import { Bell, MagicStick, Headset, MoreFilled, Grid, CollectionTag } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { useAuthStore } from './store/auth'
 import PlayerBar from './components/PlayerBar.vue'
@@ -14,7 +14,7 @@ const publicPage = computed(() => route.meta.public)
 const search = ref('')
 function searchWorks(){router.push({path:'/library',query:search.value.trim()?{q:search.value.trim()}:{}})}
 const adminTestHref = computed(() => router.resolve({ name: 'admin-test' }).href)
-const nav = [['/create', '音乐创作', MagicStick], ['/library', '我的作品', Headset]] as const
+const nav = [['/create', '音乐创作', MagicStick], ['/library', '我的作品', Headset], ['/models', '模型广场', Grid], ['/inspiration', '灵感社区', CollectionTag]] as const
 async function logout(){ await auth.logout(); router.push('/login') }
 function unavailable(label: string) { ElMessage.info(`${label}功能即将开放`) }
 </script>
@@ -22,13 +22,11 @@ function unavailable(label: string) { ElMessage.info(`${label}功能即将开放
   <router-view v-if="publicPage" />
   <div v-else class="shell unified-shell ui-glass" :class="{ 'ui-studio': route.path === '/create' }">
     <header class="workbench-topbar" data-lg-scene="navigation">
-      <router-link class="workbench-brand" to="/create">
+      <router-link class="workbench-brand" to="/create" aria-label="声序，返回音乐创作">
         <span class="brand-mark"><i></i><i></i><i></i></span><b>声序</b>
       </router-link>
       <nav class="workbench-nav">
         <router-link v-for="[path, label] in nav" :key="path" :to="path" :class="{active: route.path === path}">{{ label }}</router-link>
-        <button class="workbench-nav-placeholder" @click="unavailable('模型广场')">模型广场</button>
-        <button class="workbench-nav-placeholder" @click="unavailable('灵感社区')">灵感社区</button>
       </nav>
       <form class="header-search" role="search" @submit.prevent="searchWorks"><el-input v-model="search" aria-label="全局作品搜索" placeholder="搜索作品、风格…" clearable/></form>
       <div class="workbench-actions">

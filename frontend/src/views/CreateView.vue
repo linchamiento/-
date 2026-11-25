@@ -16,6 +16,9 @@ import { pinyin } from 'pinyin-pro'
 import { ADVANCED_STYLE_TAG_TOTAL, advancedStyleCategories, advancedStyleTags } from '../data/advanced-style-tags'
 
 import SourceAudioActionMenu from '../components/SourceAudioActionMenu.vue'
+import TemplateEditor from '../components/TemplateEditor.vue'
+import { applyCreationTransfer, defaultCreationForm, musicModels, parseCreationTransfer, restoreCreationDraft, storedObject } from '../data/creation-presets'
+import type { TemplateInput } from '../types'
 
 const auth = useAuthStore(); const player = usePlayerStore()
 let ideaController: AbortController | undefined
@@ -71,13 +74,34 @@ const voiceRecording = ref(false); const voiceRecordingStarting = ref(false); co
 let voiceSampleToken = 0; let voiceRecordingToken = 0; let voiceRecorder: MediaRecorder | null = null; let voiceMediaStream: MediaStream | null = null; let voiceRecordingTimer: number | undefined
 let voiceAudioContext: AudioContext | null = null
 const voiceCanSubmit = computed(() => !!voiceFile.value && !voiceSampleChecking.value && !voiceRecording.value && !voiceRecordingStarting.value && !voiceCreating.value)
-const form = reactive({prompt:'',style:'Pop',styleDescription:'',mood:'快乐',vocalType:'AUTO',language:'中文',lyricsMode:'AI',lyrics:'',songTitle:'',negativeTags:'',model:'suno-v6',weirdness:50,styleWeight:50,duration:null as number|null,variety:null as number|null,sourceClipId:'',sourceAudioUrl:'',sourceTitle:'',audioWeight:25,voiceId:'',soundType:'单次',soundBpm:100,soundKey:'任意',soundLoop:false,instrumental:false,maxMode:false})
+const form = reactive(defaultCreationForm())
+const templateEditorOpen = ref(false)
+const templateInitial = ref<Partial<TemplateInput>>({})
+function saveCreationTemplate(){templateInitial.value={title:form.songTitle,prompt:form.prompt,style:form.style,mood:form.mood,model:form.model};templateEditorOpen.value=true}
 const instrumental = computed(() => form.vocalType === 'INSTRUMENTAL' || form.instrumental); const generationCost = computed(() => form.maxMode ? 20 : 10); const showLegacyPrompt = computed(() => activeMode.value !== 'advanced'); const filterMap:Record<string,string>={全部:'all',收藏:'favorite',我收藏的:'favorite',最近生成:'generated',生成:'generated',上传:'upload',翻唱:'remix'}; const visibleTracks = computed(() => libraryItems.value.filter(t => (activeFilter.value !== '创作中' || ['WAITING','PROCESSING','UNCERTAIN'].includes(t.status))))
-watch(form, value => localStorage.setItem('shengxu-draft', JSON.stringify(value)), {deep:true})
+let storageWarningShown = false
+watch(form, value => {try{localStorage.setItem('shengxu-draft', JSON.stringify(value))}catch{if(!storageWarningShown){ElMessage.warning('浏览器无法保存草稿，请检查存储权限');storageWarningShown=true}}}, {deep:true})
 watch(activeMode, mode => { if(mode==='advanced' && form.styleDescription==='Pop，快乐') form.styleDescription='' })
 watch(libraryQuery, () => { window.clearTimeout((loadLibrary as any)._timer); (loadLibrary as any)._timer = window.setTimeout(() => { libraryPage.value = 1; pageJump.value = 1; loadLibrary() }, 260) })
 watch(activeFilter, (filter, previous) => { if(filter !== previous){ libraryPage.value = 1; pageJump.value = 1; loadLibrary() } })
-onMounted(() => { const draft=localStorage.getItem('shengxu-draft'); const template=sessionStorage.getItem('shengxu-template'); const saved=draft?JSON.parse(draft):null; if(saved)Object.assign(form,saved); if(template){Object.assign(form,JSON.parse(template));sessionStorage.removeItem('shengxu-template')} if(form.variety!=null&&(form.variety<0||form.variety>4))form.variety=null; if(!form.styleDescription.trim()&&(saved?.style||saved?.mood)){form.styleDescription=[saved.style,saved.mood].filter(Boolean).join('，')} durationMode.value=form.duration==null?'auto':'custom'; const id=localStorage.getItem('shengxu-active-task'); if(id)poll(id); loadLibrary() })
+onMounted(() => {
+  try {
+    const draft=localStorage.getItem('shengxu-draft')
+    const saved=restoreCreationDraft(draft)
+    Object.assign(form,saved)
+    if(draft&&!storedObject(draft)) ElMessage.warning('草稿格式异常，已打开空白创作面板')
+    const raw=sessionStorage.getItem('shengxu-template')
+    const transfer=parseCreationTransfer(raw)
+    if(raw)sessionStorage.removeItem('shengxu-template')
+    if(transfer)Object.assign(form,applyCreationTransfer(saved,transfer))
+    else if(raw)ElMessage.warning('传入的模型或模板无效，已保留当前草稿')
+    if(form.variety!=null&&(form.variety<0||form.variety>4))form.variety=null
+    if(!transfer&&draft&&!form.styleDescription.trim()&&(saved.style||saved.mood))form.styleDescription=[saved.style,saved.mood].filter(Boolean).join('，')
+    durationMode.value=form.duration==null?'auto':'custom'
+    const id=localStorage.getItem('shengxu-active-task');if(id)poll(id)
+  }catch{ElMessage.warning('无法读取本机草稿，请检查浏览器存储权限')}
+  void loadLibrary()
+})
 watch(voiceOpen, open => { if(!open){ cancelVoiceWork(); resetVoiceSample() } }, {flush:'sync'})
 watch(pickerOpen, (open, previous) => { if(!open&&previous&&voiceFromClip.value&&!voiceOpen.value){voiceStep.value='choose';voiceOpen.value=true} }, {flush:'post'})
 onBeforeUnmount(() => { ideaController?.abort(); clearInterval(timer.value); window.clearTimeout((loadLibrary as any)._timer); cancelVoiceWork(); resetVoiceSample() })
@@ -431,7 +455,7 @@ async function pastePrompt(){try{form.prompt=(await navigator.clipboard.readText
       <div class="creation-tabs"><button class="active" @click="chooseMode('simple')">音乐创作</button><button :disabled="ideaLoading" @click="generateInspirationPrompt">灵感生成</button></div>
       <div class="composer-toolbar">
         <div class="mode-toggle studio-mode-toggle"><button :class="{active:activeMode==='simple'}" @click="chooseMode('simple')">简易</button><button :class="{active:activeMode==='advanced'}" @click="chooseMode('advanced')">高级</button><button :class="{active:activeMode==='sound'}" @click="chooseMode('sound')">音效</button></div>
-        <el-select v-model="form.model" class="model-select" aria-label="模型"><el-option label="V6" value="suno-v6"/><el-option label="V6 Wild" value="suno-v6-wild"/><el-option label="V6 Mini" value="suno-v6-mini"/></el-select>
+        <el-select v-model="form.model" class="model-select" aria-label="模型"><el-option v-for="model in musicModels" :key="model.id" :label="model.name" :value="model.id"/></el-select>
       </div>
       <input ref="sourceInput" type="file" accept="audio/*" hidden @change="chooseFile" />
       <input ref="enhancedInput" type="file" accept="audio/*" hidden @change="chooseEnhancedFile" />
@@ -527,7 +551,8 @@ async function pastePrompt(){try{form.prompt=(await navigator.clipboard.readText
 
       <div v-if="activeMode==='sound'" class="field-card sound-card"><div class="field-header"><strong>音效设置</strong><span>短音效，最长约 20 秒</span></div><el-radio-group v-model="form.soundType"><el-radio-button value="单次">单次</el-radio-button><el-radio-button value="循环">循环</el-radio-button></el-radio-group><div class="sound-controls"><label>BPM<el-input-number v-model="form.soundBpm" :min="1" :max="240" controls-position="right"/></label><label>调性<el-select v-model="form.soundKey"><el-option v-for="key in ['任意','C','D','E','F','G','A','B']" :key="key" :label="key" :value="key"/></el-select></label></div></div>
       <div v-if="activeMode==='simple'" class="reference-section"><div class="prompt-helpers"><button @click="suggestIdea"><Refresh/>随机灵感</button><button @click="pastePrompt"><Document/>粘贴文本</button><button @click="form.prompt=''">清空内容</button></div><h3>风格选择</h3><div class="reference-chips"><button v-for="s in quickStyles" :key="s" :class="{active:form.style===s}" :aria-pressed="form.style===s" @click="form.style=s">{{s==='Pop'?'流行':s==='EDM'?'电子':s==='HipHop'?'嘻哈':s==='Rock'?'摇滚':s}}</button></div><h3>情绪氛围</h3><div class="reference-chips"><button v-for="m in quickMoods" :key="m" :class="{active:form.mood===m}" :aria-pressed="form.mood===m" @click="form.mood=m">{{m}}</button></div></div>
-      <div class="generation-settings"><label>歌曲时长<span>{{activeMode==='advanced'&&form.duration?`${form.duration} 秒`:'模型自动'}} <button v-if="activeMode==='simple'" @click="chooseMode('advanced')">自定义</button></span></label><label>音乐模型<el-select v-model="form.model" aria-label="音乐模型"><el-option label="V6" value="suno-v6"/><el-option label="V6 Wild" value="suno-v6-wild"/><el-option label="V6 Mini" value="suno-v6-mini"/></el-select></label><label>音质<span>模型默认</span></label></div>
+      <div class="generation-settings"><label>歌曲时长<span>{{activeMode==='advanced'&&form.duration?`${form.duration} 秒`:'模型自动'}} <button v-if="activeMode==='simple'" @click="chooseMode('advanced')">自定义</button></span></label><label>音乐模型<el-select v-model="form.model" aria-label="音乐模型"><el-option v-for="model in musicModels" :key="model.id" :label="model.name" :value="model.id"/></el-select></label><label>音质<span>模型默认</span></label></div>
+      <div v-if="activeMode==='simple'" class="creation-template-save"><button type="button" :disabled="!form.prompt.trim()||ideaLoading||loading" @click="saveCreationTemplate"><CollectionTag/>保存为模板</button><router-link to="/inspiration">浏览灵感模板<ArrowRight/></router-link></div>
       <p v-if="(auth.user?.creditBalance||0)<generationCost" class="balance-warning" role="status">积分不足，需要 {{generationCost}} 积分。<router-link to="/profile">查看账户与积分</router-link></p>
       <details v-if="activeMode!=='advanced'" class="composer-extra-settings">
         <summary>更多创作设置</summary>
@@ -590,6 +615,7 @@ async function pastePrompt(){try{form.prompt=(await navigator.clipboard.readText
       </div>
     </el-dialog>
     <el-dialog v-model="uploadSourceOpen" title="上传歌曲" width="min(620px, 92vw)" class="upload-source-dialog"><div class="upload-source-intro">先选择你要使用的音频来源。</div><div class="upload-source-options"><button type="button" class="upload-source-option" @click="openLibrary"><span class="upload-source-option-icon"><Headset/></span><span class="upload-source-option-copy"><strong>选择已有音乐</strong><small>从当前工作区挑选一首已经生成的歌曲。</small></span><ArrowRight class="upload-source-option-arrow"/></button><button type="button" class="upload-source-option" :disabled="uploadLoading" @click="triggerLocalSourceUpload"><span class="upload-source-option-icon"><UploadFilled/></span><span class="upload-source-option-copy"><strong>上传一首歌</strong><small>选择一个音频文件上传。</small></span><ArrowRight class="upload-source-option-arrow"/></button><button type="button" class="upload-source-option upload-source-option-paid" :disabled="enhancedUploadLoading" @click="triggerEnhancedUpload"><span class="upload-source-option-icon"><CollectionTag/></span><span class="upload-source-option-copy"><strong>强化上传 <em>¥10/次</em></strong><small>支持绝大部分音乐上传，上传失败不收费，质保 5 天，处理前可随时取消退款。</small></span><span class="upload-source-option-state">{{enhancedUploadLoading?'处理中…':'增强音频'}}</span></button></div><div v-if="enhancedUploadTaskId" class="upload-source-status">强化上传任务 {{enhancedUploadTaskId }} 正在处理，完成后会自动绑定为来源音频。</div></el-dialog>
+    <TemplateEditor v-model="templateEditorOpen" :initial="templateInitial" />
   </div>
 </template>
 
