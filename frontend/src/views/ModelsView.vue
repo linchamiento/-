@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { ArrowRight, Check, Headset, MagicStick } from '@element-plus/icons-vue'
-import { musicModels } from '../data/creation-presets'
+import { musicModels, restoreCreationDraft, storedObject } from '../data/creation-presets'
 import { openCreation } from '../utils/open-creation'
 
 const router = useRouter()
 const detail = ref<typeof musicModels[number] | null>(null)
 function setDetailOpen(value: boolean) { if (!value) detail.value = null }
+const draftModel = ref('')
+function refreshDraftModel() {
+  try { const raw = localStorage.getItem('shengxu-draft'); draftModel.value = storedObject(raw) ? restoreCreationDraft(raw).model : '' }
+  catch { draftModel.value = '' }
+}
+onMounted(() => { refreshDraftModel(); window.addEventListener('storage', refreshDraftModel); window.addEventListener('focus', refreshDraftModel) })
+onBeforeUnmount(() => { window.removeEventListener('storage', refreshDraftModel); window.removeEventListener('focus', refreshDraftModel) })
 </script>
 
 <template>
@@ -15,11 +22,11 @@ function setDetailOpen(value: boolean) { if (!value) detail.value = null }
     <header class="discovery-heading"><div><span class="eyebrow">FIND YOUR SOUND</span><h1>模型广场</h1><p>选择一个音乐模型，把脑海里的声音变成作品。</p></div><span class="discovery-count">3 个生成模型</span></header>
     <div class="model-grid">
       <article v-for="(model, index) in musicModels" :key="model.id" class="discovery-card model-card" :class="{ 'model-recommended': model.recommended }">
-        <div class="model-card-top"><span class="model-number">0{{ index + 1 }}</span><span class="discovery-badge">{{ model.recommended ? '默认推荐' : 'V6 系列' }}</span></div>
+        <div class="model-card-top"><span class="model-number">0{{ index + 1 }}</span><span class="discovery-badge" :class="{ 'model-draft-badge': draftModel === model.id }">{{ draftModel === model.id ? '草稿已选' : model.recommended ? '默认推荐' : 'V6 系列' }}</span></div>
         <div class="model-art" aria-hidden="true"><span v-for="bar in 11" :key="bar" :style="{ '--bar': `${18 + ((bar * 17 + index * 13) % 57)}%` }"></span></div>
         <p class="model-family">SUNO MUSIC MODEL</p><h2>{{ model.name }}</h2><p class="model-subtitle">{{ model.subtitle }}</p><p class="model-description">{{ model.description }}</p>
         <div class="discovery-tags"><span>描述创作</span><span>自填歌词</span></div>
-        <div class="discovery-card-actions"><el-button @click="detail = model">模型说明</el-button><el-button type="primary" @click="openCreation(router, { kind: 'model', model: model.id })">使用此模型<el-icon><ArrowRight /></el-icon></el-button></div>
+        <div class="discovery-card-actions"><el-button @click="detail = model">模型说明</el-button><el-button type="primary" @click="openCreation(router, { kind: 'model', model: model.id })">{{ draftModel === model.id ? '继续创作' : '使用此模型' }}<el-icon><ArrowRight /></el-icon></el-button></div>
       </article>
     </div>
     <section class="discovery-card model-compare" aria-labelledby="model-compare-title"><div class="discovery-section-heading"><el-icon><Headset /></el-icon><div><h2 id="model-compare-title">熟悉的创作方式，自由选择模型</h2><p>三个模型都通过本站现有工作台创作，切换模型不会清空草稿。</p></div></div>

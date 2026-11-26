@@ -52,6 +52,12 @@ body:has(#app) .ui-glass .workbench-nav a { display: flex !important; white-spac
 .inspiration-tabs button { min-height: 38px; border: 0; border-radius: 999px; padding: 8px 20px; color: var(--tw-text-muted); background: transparent; font: inherit; font-size: 13px; cursor: pointer; transition: color 180ms, background 180ms; }
 .inspiration-tabs button.active { color: var(--tw-text); background: rgba(255,255,255,.12); }
 .template-privacy-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--tw-text-muted); }
+.active-template-filters { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 16px; color: var(--tw-text-muted); font-size: 12px; }
+.active-template-filters .el-tag { max-width: 100%; height: auto; min-height: 30px; border-radius: 999px; white-space: normal; overflow-wrap: anywhere; background: var(--tw-glass-reading); border-color: var(--tw-border); color: var(--tw-text-secondary); }
+.active-template-filters .el-tag__content { min-width: 0; }
+.active-template-filters button { min-height: 40px; background: transparent; border: 0; padding: 6px 8px; color: var(--tw-text-secondary); font: inherit; cursor: pointer; }
+.template-editor-status { color: var(--tw-text-muted); font-size: 12px; margin-right: auto; align-self: center; }
+.model-draft-badge { color: var(--tw-text); border-color: var(--tw-border-strong); }
 .inspiration-filters { display: grid; grid-template-columns: minmax(0, 2.5fr) minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .inspiration-filters > *, .template-editor-fields > * { min-width: 0; }
 .template-results-heading { display: flex; justify-content: space-between; gap: 16px; color: var(--tw-text-muted); font-size: 12px; margin: 0 3px 18px; }
@@ -78,7 +84,7 @@ body:has(#app) .ui-glass .workbench-nav a { display: flex !important; white-spac
 .template-editor-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .template-editor-dialog .el-select { width: 100%; }
 body:has(#app) :is(.template-editor-dialog, .inspiration-filters) .el-select__wrapper { display: flex !important; width: 100% !important; box-sizing: border-box; }
-.template-editor-dialog { display: flex; flex-direction: column; max-height: calc(100dvh - 32px); margin-top: max(16px, 6vh) !important; }
+.template-editor-dialog { display: flex; flex-direction: column; max-height: calc(100dvh - max(16px, 6vh) - 16px); margin-top: max(16px, 6vh) !important; }
 .template-editor-dialog .el-dialog__body { min-height: 0; overflow-y: auto; }
 .template-editor-dialog .el-dialog__header, .template-editor-dialog .el-dialog__footer { flex-shrink: 0; }
 .template-editor-dialog .el-input__inner, .template-editor-dialog .el-textarea__inner { font-size: 14px; }
@@ -121,6 +127,9 @@ body:has(#app) :is(.template-editor-dialog, .inspiration-filters) .el-select__wr
   .inspiration-filters > .el-input { grid-column: 1 / -1; }
   .template-results-heading { font-size: 11px; gap: 8px; }
   .template-card .template-title-button { min-height: 44px; }
+  .active-template-filters button, .active-template-filters .el-tag { min-height: 44px; }
+  .active-template-filters .el-tag__close { min-width: 44px; min-height: 44px; }
+  .template-editor-status { width: 100%; margin-bottom: 4px; }
   .template-editor-fields { grid-template-columns: 1fr; gap: 0; }
   .template-editor-dialog .el-input__inner, .template-editor-dialog .el-textarea__inner { font-size: 16px; }
   .creation-template-save button, .creation-template-save a { min-height: 44px; }

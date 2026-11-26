@@ -62,6 +62,17 @@ export function normalizeTemplate(value: unknown): TemplateInput | null {
   return { title: result.title!, prompt: result.prompt!, style: result.style!, mood: result.mood!, model }
 }
 
+export function templateFieldErrors(value: TemplateInput): Partial<Record<keyof TemplateInput, string>> {
+  const errors: Partial<Record<keyof TemplateInput, string>> = {}
+  const fields = [ ['title', '模板标题', 80], ['prompt', '灵感描述', 2000], ['style', '音乐风格', 80], ['mood', '情绪', 40] ] as const
+  for (const [key, label, max] of fields) {
+    if (!value[key].trim()) errors[key] = `请填写${label}`
+    else if (value[key].length > max) errors[key] = `${label}不能超过 ${max} 个字符`
+  }
+  if (!isMusicModel(value.model)) errors.model = '请选择有效的生成模型'
+  return errors
+}
+
 export type CreationTransfer = { kind: 'model'; model: string } | { kind: 'template'; template: TemplateInput }
 
 export function parseCreationTransfer(raw: string | null): CreationTransfer | null {

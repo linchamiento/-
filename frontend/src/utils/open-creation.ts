@@ -2,7 +2,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { Router } from 'vue-router'
 import { hasCreationContent, type CreationTransfer } from '../data/creation-presets'
 
+let opening = false
+
 export async function openCreation(router: Router, transfer: CreationTransfer) {
+  if (opening) return
+  opening = true
   try {
     if (transfer.kind === 'template' && hasCreationContent(localStorage.getItem('shengxu-draft'))) {
       try {
@@ -16,5 +20,5 @@ export async function openCreation(router: Router, transfer: CreationTransfer) {
     if (failure) sessionStorage.removeItem('shengxu-template')
   } catch {
     ElMessage.error('无法带入创作，请检查浏览器存储权限后重试')
-  }
+  } finally { opening = false }
 }
