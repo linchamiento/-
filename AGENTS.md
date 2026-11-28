@@ -1013,13 +1013,13 @@ Docker Engine 及 Docker Compose v2；本地构建还需要 Maven、JDK 21、Nod
 
 | 任务 | 进度 | 状态 | 已完成内容 | 下一步 |
 |---|---:|---|---|---|
-| GitHub 首页产品介绍 | 90% | 进行中 | 文案与资源、GitHub Markdown 渲染、三档布局及链接检查通过 | 提交推送 main 并核对远端 |
+| GitHub 首页产品介绍 | 100% | 已完成 | 文案、原图标、截图和图解已推送，远端八个文件 blob 与本地一致 | 使用 GitHub 首页查看；同步本条验收记录 |
 
 | 步骤 | 预期结果 | 验证方法 | 状态 |
 |---|---|---|---|
 | 事实与范围核对 | 沿用原标记，能力与当前实现一致 | 品牌样式、模型/模板、任务服务、部署配置和 Git 预检 | 已完成 |
 | 首页与图文资源 | 产品介绍自然、图片可见、图表可读 | GitHub Markdown API 成功；五图、三图表、三档布局及链接检查通过 | 已完成 |
-| 提交推送与远端验收 | 默认首页更新，远端 SHA 一致 | 敏感扫描、diff、push、远端 README 与图片核验 | 待评估 |
+| 提交推送与远端验收 | 默认首页更新，远端 SHA 一致 | 八文件定向提交推送成功，远端 HEAD 与八个文件 blob 均一致 | 已完成 |
 
 ### 本次修改记录与下一步
 
@@ -1027,5 +1027,7 @@ Docker Engine 及 Docker Compose v2；本地构建还需要 Maven、JDK 21、Nod
 - 影响范围：README.md、doc/readme/ 和本文件；外层 AGENTS.md 仅留本机。
 - 验证结果：GitHub Markdown API 渲染成功；浏览器五张图片 loaded=true，三张 Mermaid 图表渲染成功且 errors=[]；375/768/1280px 同源预览帧均无页面横向溢出；13 个本地及锚点链接检查通过，UTF-8、敏感模式和 git diff --check 通过。六个展示资源共 465639 字节。
 - 验收资料：D:/codexagent/readme-20261128 保存 GitHub 渲染 HTML、检查脚本和 local-verification.json、桌面及手机首屏截图；辅助依赖仅在 D 盘，不进入仓库。Orca viewport 初次会话失效，改用实际浏览器同源 iframe 验证三档布局，截图随后成功。
-- 当前限制：产品截图复用已有真实运行记录，非本次新发起生成；GitHub 实际页面此前代理连接失败，本轮通过官方 Markdown API、本机浏览器和后续远端资源 API 验收。不重复构建部署或调用收费生成；远端发布尚待完成。
-- 下一步：定向提交并推送 main，核对远端 README、图片与最终提交。
+- 发布验收：提交 69d1c42464d964ac7d690d1dae3526ecd64b4990（docs: 更新声序产品故事与仓库展示）已正常推送 origin/main；ls-remote 与本地 HEAD 一致，GitHub tree API 验证 README、AGENTS.md 和六个资源的 blob SHA 全部匹配本地。
+- 工作区边界：发布后发现另有 frontend/nginx.conf、frontend/src/main.ts、frontend/src/views/CreateView.vue、frontend/vite.config.ts 和未跟踪 frontend/src/element.ts 的并发改动；均未由本任务修改、暂存或推送，不宣称整个工作区干净，只核对本任务路径。
+- 当前限制：产品截图复用已有真实运行记录；GitHub 实际页面此前代理连接失败，本轮通过官方 Markdown API、本机浏览器和远端资源 API 验收。不重复构建部署或调用收费生成；不改变应用原标记。
+- 下一步：同步本条验收记录并核对最终 main；原始需求已完成，可直接访问仓库首页。
