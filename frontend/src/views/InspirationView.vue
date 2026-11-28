@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ElMessage } from 'element-plus/es/components/message/index'; import { ElMessageBox } from 'element-plus/es/components/message-box/index'
 import { ArrowRight, CollectionTag, DocumentCopy, Edit, Lock, MagicStick, Plus, Search } from '@element-plus/icons-vue'
 import { api } from '../api'
 import type { EntityId, InspirationTemplate, TemplateInput } from '../types'

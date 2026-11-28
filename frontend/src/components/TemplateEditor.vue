@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue'
 import { onBeforeRouteLeave } from 'vue-router'
-import { ElMessage, ElMessageBox, type FormInstance, type FormRules } from 'element-plus'
+import { ElMessage } from 'element-plus/es/components/message/index'; import { ElMessageBox } from 'element-plus/es/components/message-box/index'; import { type FormInstance, type FormRules } from 'element-plus'
 import { api } from '../api'
 import type { EntityId, InspirationTemplate, TemplateInput } from '../types'
 import { musicModels, normalizeTemplate, styleLabels, templateFieldErrors, templateMoods, templateStyles } from '../data/creation-presets'

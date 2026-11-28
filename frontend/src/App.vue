@@ -5,7 +5,7 @@ import GlassDropdownItem from './components/glass/GlassDropdownItem.vue'
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Bell, MagicStick, Headset, MoreFilled, Grid, CollectionTag } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from 'element-plus/es/components/message/index'
 import { useAuthStore } from './store/auth'
 import PlayerBar from './components/PlayerBar.vue'
 

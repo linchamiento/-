@@ -2,7 +2,7 @@
 import { computed, ref } from 'vue'
 import { ArrowLeft, CircleCheckFilled, InfoFilled, Search } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from 'element-plus/es/components/message/index'
 import { sunoApi } from '../api/suno'
 import { sunoApiCatalog, type SunoApiCostType } from '../data/sunoApiCatalog'
 

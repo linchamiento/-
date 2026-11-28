@@ -20,7 +20,7 @@ import {
   VideoPause,
   VideoPlay,
 } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from 'element-plus/es/components/message/index'
 import { usePlayerStore } from '../store/player'
 import { useAuthStore } from '../store/auth'
 import { api } from '../api'

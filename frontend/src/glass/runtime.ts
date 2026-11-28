@@ -63,17 +63,32 @@ function createScene(root: HTMLElement): Scene {
 
   function refresh() {
     if (destroyed) return
-    for (const [el, entry] of entries) if (!visible(el) || !owns(root, el)) { entry.remove(); delete el.dataset.lgOptics; entries.delete(el) }
-    for (const [el, group] of groups) if (!visible(el) || !owns(root, el)) { group.cleanup(); group.indicator.remove(); groups.delete(el) }
-    for (const [el, remove] of foregrounds) if (!visible(el) || !owns(root, el)) { remove(); foregrounds.delete(el) }
-    for (const [el, remove] of edges) if (!visible(el) || !owns(root, el)) { remove(); edges.delete(el) }
-    for (const [el, remove] of toolbarKeys) if (!visible(el) || !owns(root, el)) { remove(); toolbarKeys.delete(el) }
+    // Read geometry once before applying classes or registering optical surfaces.
+    const controls = [...root.querySelectorAll<HTMLElement>(controlsSelector)]
+    const lists = [...root.querySelectorAll<HTMLElement>(tabsSelector)]
+    const toolbars = [...root.querySelectorAll<HTMLElement>(toolbarSelector)]
+    const foregroundElements = [...root.querySelectorAll<HTMLElement>('[data-lg-foreground]')]
+    const scrollElements = [root, ...root.querySelectorAll<HTMLElement>('[data-lg-scroll]')]
+    const candidates = new Set([root, ...controls, ...lists, ...toolbars, ...foregroundElements,
+      ...scrollElements, ...entries.keys(), ...groups.keys(), ...foregrounds.keys(), ...edges.keys(), ...toolbarKeys.keys()])
+    const eligible = new Set([...candidates].filter(el => owns(root, el) && visible(el)))
+    const itemBounds = new Map<HTMLElement, { left: number; top: number; width: number; height: number }>()
+    for (const list of lists) if (eligible.has(list)) {
+      for (const item of list.querySelectorAll<HTMLElement>('button,a')) if (item.parentElement === list) {
+        itemBounds.set(item, { left: item.offsetLeft, top: item.offsetTop, width: item.offsetWidth, height: item.offsetHeight })
+      }
+    }
+    for (const [el, entry] of entries) if (!eligible.has(el)) { entry.remove(); delete el.dataset.lgOptics; entries.delete(el) }
+    for (const [el, group] of groups) if (!eligible.has(el)) { group.cleanup(); group.indicator.remove(); groups.delete(el) }
+    for (const [el, remove] of foregrounds) if (!eligible.has(el)) { remove(); foregrounds.delete(el) }
+    for (const [el, remove] of edges) if (!eligible.has(el)) { remove(); edges.delete(el) }
+    for (const [el, remove] of toolbarKeys) if (!eligible.has(el)) { remove(); toolbarKeys.delete(el) }
 
     if (root.matches('.el-dialog,.el-message-box,.el-drawer,.player-drawer,.now-playing-panel,.el-select-dropdown,.el-popper,.lyrics-tool-popover')) {
       register(root, { material: 'regular', radius: 28 }, 'panel')
     }
-    for (const list of root.querySelectorAll<HTMLElement>(tabsSelector)) {
-      if (!owns(root, list) || !visible(list)) continue
+    for (const list of lists) {
+      if (!eligible.has(list)) continue
       classes(list, 'lg-tabs-list')
       // Route navigation remains navigation; section selectors retain tab semantics.
       const navigation = list.matches('.workbench-nav')
@@ -109,12 +124,13 @@ function createScene(root: HTMLElement): Scene {
       const indicator = groups.get(list)!.indicator
       if (navigation || !supported) {
         const item = items.find(item => item.classList.contains('active')) || items[0]
-        Object.assign(indicator.style, { left: `${item.offsetLeft}px`, top: `${item.offsetTop}px`, width: `${item.offsetWidth}px`, height: `${item.offsetHeight}px` })
+        const bounds = itemBounds.get(item)!
+        Object.assign(indicator.style, { left: `${bounds.left}px`, top: `${bounds.top}px`, width: `${bounds.width}px`, height: `${bounds.height}px` })
       }
       register(indicator, { radius: 'capsule' }, 'indicator')
     }
-    for (const toolbar of root.querySelectorAll<HTMLElement>(toolbarSelector)) {
-      if (!owns(root, toolbar) || !visible(toolbar)) continue
+    for (const toolbar of toolbars) {
+      if (!eligible.has(toolbar)) continue
       classes(toolbar, 'lg-toolbar')
       toolbar.setAttribute('role', 'toolbar')
       if (!toolbar.hasAttribute('aria-label')) toolbar.setAttribute('aria-label', toolbar.matches('.composer-actions') ? '创作工具' : '播放工具')
@@ -134,8 +150,8 @@ function createScene(root: HTMLElement): Scene {
         toolbarKeys.set(toolbar,()=>toolbar.removeEventListener('keydown',keys))
       }
     }
-    for (const el of root.querySelectorAll<HTMLElement>(controlsSelector)) {
-      if (!owns(root, el) || !visible(el) || el.closest('[data-lg-manual]')) continue
+    for (const el of controls) {
+      if (!eligible.has(el) || el.closest('[data-lg-manual]')) continue
       // Auth actions and account cards own their layout and contrast. The SDK's
       // compact capsule geometry would clip account names and email addresses.
       if (el.matches('.auth-submit,.auth-mode-switch,.recent-account,.remove-saved-account')) {
@@ -164,12 +180,12 @@ function createScene(root: HTMLElement): Scene {
       const refraction = thumb ? Number(el.dataset.refraction || 5) : undefined
       register(el, { radius: icon ? 'circle' : 'capsule', interactive: !thumb, refraction }, thumb ? 'thumb' : 'button')
     }
-    for (const el of root.querySelectorAll<HTMLElement>('[data-lg-foreground]')) {
-      if (supported && owns(root, el) && visible(el) && !foregrounds.has(el)) foregrounds.set(el, controller.addForeground(el))
+    for (const el of foregroundElements) {
+      if (supported && eligible.has(el) && !foregrounds.has(el)) foregrounds.set(el, controller.addForeground(el))
     }
-    for (const el of [root, ...root.querySelectorAll<HTMLElement>('[data-lg-scroll]')]) {
+    for (const el of scrollElements) {
       if (!el.matches('[data-lg-scroll]') && !root.matches('[data-lg-scroll]')) continue
-      if (owns(root, el) && visible(el) && !edges.has(el)) edges.set(el, controller.addScrollEdges({ target: el, size: 28, blur: 12 }))
+      if (eligible.has(el) && !edges.has(el)) edges.set(el, controller.addScrollEdges({ target: el, size: 28, blur: 12 }))
     }
   }
 
@@ -193,6 +209,16 @@ export function installGlass(app: App) {
   let resize: ResizeObserver | undefined
   let frame = 0
   let active = false
+  const dirty = new Set<HTMLElement>()
+  const discover = new Set<HTMLElement>()
+  const internalSelector = 'svg,.glass-scene-content,.lg-glass-layer,.lg-tab-indicator'
+  const classKey = (value: string | null) => (value || '').split(/\s+/).filter(name =>
+    name && !name.startsWith('lg-') && !['glass-host','glass-content-action','glass-menu-action'].includes(name)).sort().join(' ')
+  const mark = (element: HTMLElement) => {
+    const root = element.closest<HTMLElement>(sceneSelector)
+    if (root) dirty.add(root)
+    for (const sceneRoot of scenes.keys()) if (element.contains(sceneRoot)) dirty.add(sceneRoot)
+  }
   const scrollTimers = new Map<HTMLElement, number>()
   const onScroll = (event: Event) => {
     const el = event.target
@@ -203,9 +229,18 @@ export function installGlass(app: App) {
   }
   const sync = () => {
     frame = 0
-    const roots = [...document.querySelectorAll<HTMLElement>(sceneSelector)].filter(visible)
-    for (const [root, scene] of scenes) if (!roots.includes(root)) { scene.dispose(); resize?.unobserve(root); scenes.delete(root) }
-    for (const root of roots) {
+    const scopes = [...discover]; discover.clear()
+    for (const scope of scopes) {
+      if (!scope.isConnected) continue
+      if (scope.matches(sceneSelector)) dirty.add(scope)
+      for (const root of scope.querySelectorAll<HTMLElement>(sceneSelector)) dirty.add(root)
+    }
+    for (const [root, scene] of scenes) if (!root.matches(sceneSelector) || !visible(root)) {
+      scene.dispose(); resize?.unobserve(root); scenes.delete(root); dirty.delete(root)
+    }
+    const pending = [...dirty]; dirty.clear()
+    for (const root of pending) {
+      if (!root.matches(sceneSelector) || !visible(root)) continue
       if (!scenes.has(root)) { scenes.set(root, createScene(root)); resize?.observe(root) }
       scenes.get(root)!.refresh()
     }
@@ -215,27 +250,45 @@ export function installGlass(app: App) {
     active = true
     document.addEventListener('scroll', onScroll, true)
     observer = new MutationObserver(records => {
-      // SDK's own SVG/glass layers must never trigger a rediscovery loop.
-      if (records.some(record => {
-        const target = record.target as Element
-        if (target.closest?.('svg,.glass-scene-content,.lg-glass-layer,.lg-tab-indicator')) return false
-        if (record.type === 'childList') return [...record.addedNodes,...record.removedNodes].some(node => node instanceof HTMLElement && !node.matches('.glass-scene-content,.lg-glass-layer,.lg-tab-indicator'))
-        return true
-      })) schedule()
+      for (const record of records) {
+        const target = record.target
+        if (!(target instanceof HTMLElement) || target.closest(internalSelector)) continue
+        if (record.type === 'childList') {
+          const nodes = [...record.addedNodes, ...record.removedNodes].filter((node): node is HTMLElement =>
+            node instanceof HTMLElement && !node.matches(internalSelector))
+          if (!nodes.length) continue
+          mark(target)
+          for (const node of nodes) if (node.isConnected) discover.add(node)
+        } else {
+          if (record.attributeName === 'class' && classKey(record.oldValue) === classKey(target.getAttribute('class'))) continue
+          if (record.attributeName === 'style') {
+            // v-show changes visibility; SDK geometry and slider styles do not.
+            const before = record.oldValue?.match(/(?:^|;)\s*(?:display|visibility)\s*:[^;]*/g)?.join('') || ''
+            const after = target.getAttribute('style')?.match(/(?:^|;)\s*(?:display|visibility)\s*:[^;]*/g)?.join('') || ''
+            if (before === after) continue
+            discover.add(target)
+          }
+          mark(target)
+          if (target.matches(sceneSelector)) discover.add(target)
+        }
+      }
+      if (dirty.size || discover.size) schedule()
     })
-    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['class','disabled','aria-expanded'] })
-    resize = new ResizeObserver(schedule)
-    window.addEventListener('resize', schedule)
-    document.addEventListener('click', schedule, true)
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeOldValue: true, attributeFilter: ['class','disabled','aria-expanded','style'] })
+    resize = new ResizeObserver(records => { for (const record of records) mark(record.target as HTMLElement); schedule() })
+    window.addEventListener('resize', onResize)
+    discover.add(document.body)
     schedule()
   }
+  const onResize = () => { for (const root of scenes.keys()) dirty.add(root); schedule() }
   const stop = () => {
     active = false; cancelAnimationFrame(frame); frame = 0
     document.removeEventListener('scroll', onScroll, true)
     scrollTimers.forEach(timer => clearTimeout(timer)); scrollTimers.clear()
     observer?.disconnect(); resize?.disconnect()
-    window.removeEventListener('resize', schedule); document.removeEventListener('click', schedule, true)
+    window.removeEventListener('resize', onResize)
     scenes.forEach(scene => scene.dispose()); scenes.clear()
+    dirty.clear(); discover.clear()
   }
   // Element Plus message boxes share this app context but have their own root.
   // Their unmount must not dispose the application's glass scenes.

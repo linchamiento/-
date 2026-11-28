@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'; import { useRoute } from 'vue-router'; import { api } from '../api'; import type { SharedTrack } from '../types'; import { ElMessage } from 'element-plus'
+import { onMounted, ref } from 'vue'; import { useRoute } from 'vue-router'; import { api } from '../api'; import type { SharedTrack } from '../types'; import { ElMessage } from 'element-plus/es/components/message/index'
 const route=useRoute(), track=ref<SharedTrack|null>(null), loading=ref(true), error=ref('')
 onMounted(async()=>{try{track.value=await api.sharedTrack(String(route.params.token))}catch{error.value='分享链接不存在或已过期';ElMessage.error(error.value)}finally{loading.value=false}})
 </script>

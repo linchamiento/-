@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue'; import { Close, Delete } from '@element-plus/icons-vue'; import { ElMessage } from 'element-plus'; import { api } from '../api'; import type { Track, TrackComment } from '../types'; import { useAuthStore } from '../store/auth'
+import { ref, watch } from 'vue'; import { Close, Delete } from '@element-plus/icons-vue'; import { ElMessage } from 'element-plus/es/components/message/index'; import { api } from '../api'; import type { Track, TrackComment } from '../types'; import { useAuthStore } from '../store/auth'
 const props=defineProps<{open:boolean;track:Track|null}>(); const emit=defineEmits<{close:[]}>(); const auth=useAuthStore(); const items=ref<TrackComment[]>([]), text=ref(''), loading=ref(false), sending=ref(false)
 async function load(){if(!props.track||!props.open)return;loading.value=true;try{items.value=(await api.comments(props.track.id)).items}finally{loading.value=false}}
 async function submit(){if(!props.track||!text.value.trim())return; if(text.value.trim().length>1000){ElMessage.warning('评论最多 1000 字');return}sending.value=true;try{items.value.unshift(await api.addComment(props.track.id,text.value.trim()));text.value='';ElMessage.success('评论已发布')}finally{sending.value=false}}

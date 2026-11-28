@@ -5,7 +5,7 @@ import GlassDropdownMenu from './glass/GlassDropdownMenu.vue'
 import GlassDropdownItem from './glass/GlassDropdownItem.vue'
 import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { ChatDotRound, DArrowLeft, DArrowRight, Headset, InfoFilled, Menu, MoreFilled, Mute, Refresh, Share, Sort, Star, VideoPause, VideoPlay, Download } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage } from 'element-plus/es/components/message/index'
 import { usePlayerStore } from '../store/player'; import { useAuthStore } from '../store/auth'; import { api } from '../api'
 import QueuePanel from './QueuePanel.vue'; import CommentPanel from './CommentPanel.vue'; import ShareDialog from './ShareDialog.vue'; import TrackInfoPanel from './TrackInfoPanel.vue'; import NowPlayingPanel from './NowPlayingPanel.vue'
 const player=usePlayerStore(), auth=useAuthStore(), audio=ref<HTMLAudioElement>(), queueOpen=ref(false), commentsOpen=ref(false), shareOpen=ref(false), infoOpen=ref(false), nowPlayingOpen=ref(false)
