@@ -13,13 +13,14 @@ const controlsSelector = 'button,a[href],.el-select__wrapper,.lg-control-lens,[d
 function owns(root: HTMLElement, el: HTMLElement) { return el.closest(sceneSelector) === root }
 function visible(el: HTMLElement) { return el.isConnected && el.getClientRects().length > 0 }
 function classes(el: HTMLElement, ...names: string[]) { for (const name of names) if (!el.classList.contains(name)) el.classList.add(name) }
+function attribute(el: HTMLElement, name: string, value: string) { if (el.getAttribute(name) !== value) el.setAttribute(name, value) }
 
 export function sceneFor(element: HTMLElement) {
   const root = element.closest<HTMLElement>(sceneSelector)
   return root ? scenes.get(root)?.controller : undefined
 }
 
-function createScene(root: HTMLElement): Scene {
+function createScene(root: HTMLElement, invalidate: () => void): Scene {
   root.classList.add('lg-scene', 'glass-host')
   root.dataset.lgState = 'loading'
   const background = document.createElement('div')
@@ -32,13 +33,36 @@ function createScene(root: HTMLElement): Scene {
   const foregrounds = new Map<HTMLElement, () => void>()
   const edges = new Map<HTMLElement, () => void>()
   const toolbarKeys = new Map<HTMLElement, () => void>()
+  // The creation column can contain a long advanced form. Offscreen controls
+  // need no optical filter branches; prewarm them before they enter the viewport.
+  const opticalRange = new Map<HTMLElement, boolean>()
+  let viewport: IntersectionObserver | undefined
+  let viewportRoot: HTMLElement | null | undefined
+  const onIntersections = (records: IntersectionObserverEntry[]) => {
+    let changed = false
+    for (const record of records) {
+      const el = record.target as HTMLElement
+      if (opticalRange.get(el) !== record.isIntersecting) changed = true
+      opticalRange.set(el, record.isIntersecting)
+    }
+    if (changed && !destroyed) invalidate()
+  }
+  const syncViewport = () => {
+    if (!root.matches('.composer-column[data-lg-scroll]')) return
+    // Phones scroll the document; desktop uses the bounded creation column.
+    const nextRoot = root.scrollHeight > root.clientHeight + 1 ? root : null
+    if (viewport && viewportRoot === nextRoot) return
+    viewport?.disconnect(); viewportRoot = nextRoot
+    viewport = new IntersectionObserver(onIntersections, { root: nextRoot, rootMargin: '96px 0px' })
+    for (const el of opticalRange.keys()) viewport.observe(el)
+  }
   const controller = createGlassScene(root, {
     maxSurfaces: glassPolicy.maxSurfaces,
     onDiagnostic(info) {
       if (destroyed) return
-      root.dataset.lgState = info.error ? 'fallback' : info.surfaces > 0 && info.maps === info.surfaces ? 'ready' : 'loading'
-      root.dataset.lgMaps = `${info.maps}/${info.surfaces}`
-      entries.forEach((_, el) => { el.dataset.lgOptics = !info.error && info.maps === info.surfaces ? 'ready' : 'fallback' })
+      attribute(root, 'data-lg-state', info.error ? 'fallback' : info.surfaces > 0 && info.maps === info.surfaces ? 'ready' : 'loading')
+      attribute(root, 'data-lg-maps', `${info.maps}/${info.surfaces}`)
+      entries.forEach((_, el) => { attribute(el, 'data-lg-optics', !info.error && info.maps === info.surfaces ? 'ready' : 'fallback') })
       if (info.error) root.dataset.lgError = info.error.message
       else delete root.dataset.lgError
     },
@@ -50,6 +74,14 @@ function createScene(root: HTMLElement): Scene {
   function register(el: HTMLElement, options: SurfaceOptions, kind: string) {
     const signature = `${kind}:${options.radius}:${options.material}:${options.refraction}:${options.interactive}`
     const previous = entries.get(el)
+    if (viewport && !opticalRange.has(el)) { opticalRange.set(el, false); viewport.observe(el) }
+    if (viewport && !opticalRange.get(el)) {
+      previous?.remove(); entries.delete(el)
+      classes(el, 'lg-surface')
+      attribute(el, 'data-lg-kind', kind)
+      attribute(el, 'data-lg-optics', 'fallback')
+      return
+    }
     if (previous?.signature === signature) return
     previous?.remove()
     entries.delete(el)
@@ -63,6 +95,8 @@ function createScene(root: HTMLElement): Scene {
 
   function refresh() {
     if (destroyed) return
+    syncViewport()
+    for (const el of opticalRange.keys()) if (!root.contains(el)) { viewport?.unobserve(el); opticalRange.delete(el) }
     // Read geometry once before applying classes or registering optical surfaces.
     const controls = [...root.querySelectorAll<HTMLElement>(controlsSelector)]
     const lists = [...root.querySelectorAll<HTMLElement>(tabsSelector)]
@@ -92,14 +126,14 @@ function createScene(root: HTMLElement): Scene {
       classes(list, 'lg-tabs-list')
       // Route navigation remains navigation; section selectors retain tab semantics.
       const navigation = list.matches('.workbench-nav')
-      if (!navigation) list.setAttribute('role', 'tablist')
+      if (!navigation) attribute(list, 'role', 'tablist')
       const items = [...list.querySelectorAll<HTMLElement>('button,a')].filter(item => item.parentElement === list)
       if (!items.length) continue
       for (const item of items) {
         classes(item, 'lg-tab')
         const active = item.classList.contains('active')
-        if (navigation) item.setAttribute('aria-current', active ? 'page' : 'false')
-        else { item.setAttribute('role', 'tab'); item.setAttribute('aria-selected', String(active)); item.tabIndex = active ? 0 : -1 }
+        if (navigation) attribute(item, 'aria-current', active ? 'page' : 'false')
+        else { attribute(item, 'role', 'tab'); attribute(item, 'aria-selected', String(active)); attribute(item, 'tabindex', active ? '0' : '-1') }
       }
       register(list, { radius: 'capsule', interactive: true }, 'tabs')
       if (!groups.has(list)) {
@@ -125,14 +159,17 @@ function createScene(root: HTMLElement): Scene {
       if (navigation || !supported) {
         const item = items.find(item => item.classList.contains('active')) || items[0]
         const bounds = itemBounds.get(item)!
-        Object.assign(indicator.style, { left: `${bounds.left}px`, top: `${bounds.top}px`, width: `${bounds.width}px`, height: `${bounds.height}px` })
+        for (const key of ['left', 'top', 'width', 'height'] as const) {
+          const value = `${bounds[key]}px`
+          if (indicator.style[key] !== value) indicator.style[key] = value
+        }
       }
       register(indicator, { radius: 'capsule' }, 'indicator')
     }
     for (const toolbar of toolbars) {
       if (!eligible.has(toolbar)) continue
       classes(toolbar, 'lg-toolbar')
-      toolbar.setAttribute('role', 'toolbar')
+      attribute(toolbar, 'role', 'toolbar')
       if (!toolbar.hasAttribute('aria-label')) toolbar.setAttribute('aria-label', toolbar.matches('.composer-actions') ? '创作工具' : '播放工具')
       // Creation tools are separate buttons rather than one shared optical strip.
       if (!toolbar.matches('.composer-actions')) register(toolbar, { radius: 'capsule', interactive: true }, 'toolbar')
@@ -193,6 +230,7 @@ function createScene(root: HTMLElement): Scene {
     controller, refresh,
     dispose() {
       destroyed = true
+      viewport?.disconnect(); opticalRange.clear()
       entries.forEach(entry => entry.remove())
       groups.forEach(group => { group.cleanup(); group.indicator.remove() })
       toolbarKeys.forEach(remove => remove())
@@ -223,7 +261,7 @@ export function installGlass(app: App) {
   const onScroll = (event: Event) => {
     const el = event.target
     if (!(el instanceof HTMLElement) || !el.matches('.composer-column,.clip-list,.library-page')) return
-    el.dataset.scrollActive = 'true'
+    if (el.dataset.scrollActive !== 'true') el.dataset.scrollActive = 'true'
     clearTimeout(scrollTimers.get(el))
     scrollTimers.set(el, window.setTimeout(() => { delete el.dataset.scrollActive; scrollTimers.delete(el) }, 800))
   }
@@ -241,7 +279,7 @@ export function installGlass(app: App) {
     const pending = [...dirty]; dirty.clear()
     for (const root of pending) {
       if (!root.matches(sceneSelector) || !visible(root)) continue
-      if (!scenes.has(root)) { scenes.set(root, createScene(root)); resize?.observe(root) }
+      if (!scenes.has(root)) { scenes.set(root, createScene(root, () => { dirty.add(root); schedule() })); resize?.observe(root) }
       scenes.get(root)!.refresh()
     }
   }

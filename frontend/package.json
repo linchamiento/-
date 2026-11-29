@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vue-tsc -b && vite build",
-    "test:glass": "node --experimental-strip-types scripts/glass-smoke.mjs",
+    "test:glass": "node --experimental-strip-types scripts/glass-smoke.mjs && node --experimental-strip-types scripts/scene-ticker.test.mjs",
     "test:presets": "node --experimental-strip-types scripts/creation-presets.test.mjs",
     "preview": "vite preview"
   },

@@ -8,6 +8,7 @@ import { Bell, MagicStick, Headset, MoreFilled, Grid, CollectionTag } from '@ele
 import { ElMessage } from 'element-plus/es/components/message/index'
 import { useAuthStore } from './store/auth'
 import PlayerBar from './components/PlayerBar.vue'
+import { warmRoute } from './router'
 
 const route = useRoute(); const router = useRouter(); const auth = useAuthStore()
 const publicPage = computed(() => route.meta.public)
@@ -26,7 +27,7 @@ function unavailable(label: string) { ElMessage.info(`${label}功能即将开放
         <span class="brand-mark"><i></i><i></i><i></i></span><b>声序</b>
       </router-link>
       <nav class="workbench-nav">
-        <router-link v-for="[path, label] in nav" :key="path" :to="path" :class="{active: route.path === path}">{{ label }}</router-link>
+        <router-link v-for="[path, label] in nav" :key="path" :to="path" :class="{active: route.path === path}" @pointerenter="warmRoute(path)" @focus="warmRoute(path)">{{ label }}</router-link>
       </nav>
       <form class="header-search" role="search" @submit.prevent="searchWorks"><el-input v-model="search" aria-label="全局作品搜索" placeholder="搜索作品、风格…" clearable/></form>
       <div class="workbench-actions">
