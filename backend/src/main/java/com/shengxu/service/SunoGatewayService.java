@@ -2,10 +2,18 @@ package com.shengxu.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.shengxu.utils.BusinessException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.ByteArrayResource;
-import org.springframework.http.*;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
@@ -18,14 +26,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.time.Duration;
 import java.util.Locale;
-import java.util.Set;
 import java.util.Map;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import java.util.Set;
 
 @Service
 public class SunoGatewayService {
     private static final Logger log = LoggerFactory.getLogger(SunoGatewayService.class);
+    private static final long MAX_RESPONSE_BYTES = 30L * 1024 * 1024;
     private static final Set<String> HOP_BY_HOP_HEADERS = Set.of(
             "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
             "te", "trailer", "transfer-encoding", "upgrade", "content-length"
@@ -40,7 +47,7 @@ public class SunoGatewayService {
                               SunoOperationCatalog catalog) {
         HttpClient httpClient = HttpClient.newBuilder()
                 .connectTimeout(Duration.ofSeconds(20))
-                .followRedirects(HttpClient.Redirect.NORMAL)
+                .followRedirects(HttpClient.Redirect.NEVER)
                 .build();
         JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
         requestFactory.setReadTimeout(Duration.ofSeconds(90));
@@ -54,13 +61,15 @@ public class SunoGatewayService {
     }
 
     public ResponseEntity<byte[]> execute(String method, String path, Map<String, String> query, JsonNode body) {
-        catalog.resolve(method, path);
+        SunoOperationCatalog.Rule rule = catalog.resolve(method, path);
+        requireAdminIfNeeded(rule);
         return send(method, path, query, body == null ? null : body.toString(), MediaType.APPLICATION_JSON);
     }
 
     public ResponseEntity<byte[]> executeMultipart(String method, String path, Map<String, String> query,
-                                                    Map<String, String> fields, MultipartFile file) {
+                                                   Map<String, String> fields, MultipartFile file) {
         SunoOperationCatalog.Rule rule = catalog.resolve(method, path);
+        requireAdminIfNeeded(rule);
         if (!rule.multipart()) {
             throw new BusinessException(HttpStatus.BAD_REQUEST, "该接口不需要 multipart 请求");
         }
@@ -69,7 +78,10 @@ public class SunoGatewayService {
         if (file != null && !file.isEmpty()) {
             try {
                 ByteArrayResource resource = new ByteArrayResource(file.getBytes()) {
-                    @Override public String getFilename() { return file.getOriginalFilename(); }
+                    @Override
+                    public String getFilename() {
+                        return file.getOriginalFilename();
+                    }
                 };
                 form.add("file", resource);
             } catch (Exception e) {
@@ -79,16 +91,35 @@ public class SunoGatewayService {
         return send(method, path, query, form, MediaType.MULTIPART_FORM_DATA);
     }
 
+    private void requireAdminIfNeeded(SunoOperationCatalog.Rule rule) {
+        if (!rule.adminOnly()) {
+            return;
+        }
+        Authentication auth = SecurityContextHolder.getContext().getAuthentication();
+        boolean isAdmin = auth != null && auth.getAuthorities().stream()
+                .anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
+        if (!isAdmin) {
+            throw new BusinessException(HttpStatus.FORBIDDEN, "需要管理员权限");
+        }
+    }
+
     private ResponseEntity<byte[]> send(String method, String path, Map<String, String> query, Object body, MediaType contentType) {
         if (!configured()) throw new BusinessException(HttpStatus.SERVICE_UNAVAILABLE, "Suno API Key 尚未配置");
         URI uri = UriComponentsBuilder.fromPath(path).queryParams(toQuery(query)).build().toUri();
         try {
             RestClient.RequestBodySpec request = client.method(HttpMethod.valueOf(method)).uri(uri)
                     .header(HttpHeaders.AUTHORIZATION, "Bearer " + apiKey);
-            if (body == null) {
-                return sanitizeResponse(request.retrieve().toEntity(byte[].class));
+            ResponseEntity<byte[]> upstream = (body == null)
+                    ? request.retrieve().toEntity(byte[].class)
+                    : request.contentType(contentType).body(body).retrieve().toEntity(byte[].class);
+            long contentLength = upstream.getHeaders().getContentLength();
+            byte[] payload = upstream.getBody();
+            if (contentLength > MAX_RESPONSE_BYTES || (payload != null && payload.length > MAX_RESPONSE_BYTES)) {
+                throw new BusinessException(HttpStatus.BAD_GATEWAY, "上游响应体过大");
             }
-            return sanitizeResponse(request.contentType(contentType).body(body).retrieve().toEntity(byte[].class));
+            return sanitizeResponse(upstream);
+        } catch (BusinessException e) {
+            throw e;
         } catch (RestClientException e) {
             log.warn("Suno request failed method={} path={} type={} message={}",
                     method, path, e.getClass().getSimpleName(), e.getMessage());
@@ -111,8 +142,8 @@ public class SunoGatewayService {
         return name.chars().allMatch(ch -> ch > 32 && ch < 127 && ch != ':');
     }
 
-    private org.springframework.util.MultiValueMap<String, String> toQuery(Map<String, String> query) {
-        org.springframework.util.LinkedMultiValueMap<String, String> result = new org.springframework.util.LinkedMultiValueMap<>();
+    private MultiValueMap<String, String> toQuery(Map<String, String> query) {
+        LinkedMultiValueMap<String, String> result = new LinkedMultiValueMap<>();
         if (query != null) query.forEach(result::add);
         return result;
     }

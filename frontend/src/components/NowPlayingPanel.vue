@@ -130,7 +130,7 @@ function onKeydown(event: KeyboardEvent) {
 function seek(value: number | string) { player.seek(Number(value)) }
 function setVolume(value: number | string) { player.setVolume(Number(value)) }
 function nextTrack() { player.next() }
-function download() { if (track.value) window.open(`/api/v1/music-library/${track.value.id}/download`, '_blank') }
+function download() { if (track.value) window.open(`/api/v1/music-library/${track.value.id}/download`, '_blank', 'noopener,noreferrer') }
 
 async function favorite() {
   if (!track.value) return

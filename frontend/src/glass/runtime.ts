@@ -286,7 +286,7 @@ export function installGlass(app: App) {
   const schedule = () => { if (active && !frame) frame = requestAnimationFrame(sync) }
   const start = () => {
     active = true
-    document.addEventListener('scroll', onScroll, true)
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true })
     observer = new MutationObserver(records => {
       for (const record of records) {
         const target = record.target

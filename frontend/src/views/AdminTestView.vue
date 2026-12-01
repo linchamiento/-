@@ -154,13 +154,19 @@ function resolveTestPath(item: { method: string; path: string }) {
   return item.path.replace(/\{[^}]+\}|:[A-Za-z_][\w-]*/g, () => encodeURIComponent(values[index++]))
 }
 
+async function ensureCsrfToken() {
+  if (!document.cookie.includes('XSRF-TOKEN=')) {
+    await sunoApi.operations()
+  }
+}
+
 async function runApiTest(item: { method: string; path: string; costType: SunoApiCostType }) {
   if (!isTestable(item)) return
   const key = apiItemKey(item)
   const state: ApiTestState = { loading: true, result: null, error: '' }
   apiTestStates.value[key] = state
   try {
-    await sunoApi.operations()
+    await ensureCsrfToken()
     const request: { method: string; path: string; body?: unknown } = {
       method: item.method,
       path: resolveTestPath(item)
@@ -186,8 +192,7 @@ async function checkBalance() {
   balanceLoading.value = true
   balanceError.value = ''
   try {
-    // 先访问只读目录，让后端下发 XSRF-TOKEN，避免新标签页第一次 POST 被 CSRF 拦截。
-    await sunoApi.operations()
+    await ensureCsrfToken()
     balanceResult.value = await sunoApi.execute({ method: 'GET', path: '/api/user/balance' })
     ElMessage.success('余额查询成功，没有创建生成任务')
   } catch (error: unknown) {

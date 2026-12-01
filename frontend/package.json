@@ -8,6 +8,8 @@
     "build": "vue-tsc -b && vite build",
     "test:glass": "node --experimental-strip-types scripts/glass-smoke.mjs && node --experimental-strip-types scripts/scene-ticker.test.mjs",
     "test:presets": "node --experimental-strip-types scripts/creation-presets.test.mjs",
+    "test:draft": "node --experimental-strip-types scripts/draft-autosave.test.mjs",
+    "test:all": "npm run test:glass && npm run test:presets && npm run test:draft",
     "preview": "vite preview"
   },
   "dependencies": {

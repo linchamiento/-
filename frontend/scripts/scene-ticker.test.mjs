@@ -21,7 +21,7 @@ view.clearInterval = id => intervals.delete(id)
 globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }
 globalThis.MutationObserver = class {
   constructor(callback) { this.callback = callback; observers.push(this) }
-  observe() {} disconnect() { this.disposed = true }
+  observe(target, options) { this.options = options } disconnect() { this.disposed = true }
 }
 function flush() { const pending = [...frames.values()]; frames.clear(); for (const callback of pending) callback(100) }
 function settle() { for (let i = 0; i < 4; i++) flush(); assert.equal(frames.size, 0) }
@@ -45,6 +45,9 @@ assert.equal(libraryReads, baseline + 2, 'document scroll updates both scenes')
 scroll(view); flush()
 assert.equal(libraryReads, baseline + 3, 'window scroll updates both scenes')
 const observer = observers[0]
+assert.ok(Array.isArray(observer.options?.attributeFilter), 'mutation observer uses explicit attributeFilter')
+assert.ok(!observer.options.attributeFilter.includes('style'), 'style attribute ticks are excluded')
+assert.ok(!observer.options.attributeFilter.includes('data-value'), 'slider data-value ticks are excluded')
 child.attrs.set('class', 'same')
 observer.callback([{ type: 'attributes', target: child, attributeName: 'class', oldValue: 'same' }])
 assert.equal(frames.size, 0, 'same-value attribute writes do not schedule work')

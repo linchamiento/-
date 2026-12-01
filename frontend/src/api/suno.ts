@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { handleUnauthorized } from './session'
 
 const sunoHttp = axios.create({
   baseURL: '/api/v1',
@@ -7,6 +8,16 @@ const sunoHttp = axios.create({
   xsrfCookieName: 'XSRF-TOKEN',
   xsrfHeaderName: 'X-XSRF-TOKEN'
 })
+
+sunoHttp.interceptors.response.use(
+  r => r,
+  e => {
+    if (e.response?.status === 401) {
+      handleUnauthorized(e.config?.url)
+    }
+    return Promise.reject(e)
+  }
+)
 
 export type SunoOperation = {
   method: string

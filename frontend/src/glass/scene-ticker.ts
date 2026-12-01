@@ -64,7 +64,13 @@ export function createTicker(step: Step, options: Options) {
     onMutation?.()
     wake()
   })
-  mutation.observe(root, { subtree: true, attributes: true, attributeOldValue: true, childList: true })
+  mutation.observe(root, {
+    subtree: true,
+    attributes: true,
+    attributeOldValue: true,
+    attributeFilter: ['class', 'data-lg-surface', 'data-lg-kind', 'data-lg-scene', 'hidden', 'aria-hidden'],
+    childList: true,
+  })
   for (const event of [...inputEvents, ...motionEvents]) root.addEventListener(event, wake, { capture: true, passive: true })
   view.addEventListener('scroll', onScroll, { capture: true, passive: true })
   view.addEventListener('resize', wake, { passive: true })

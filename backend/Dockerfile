@@ -9,4 +9,4 @@ RUN addgroup -S app && adduser -S app -G app && mkdir /app/uploads && chown -R a
 COPY --from=build /app/target/*.jar app.jar
 USER app
 EXPOSE 8090
-ENTRYPOINT ["java", "-jar", "app.jar"]
+ENTRYPOINT ["java", "-XX:MaxRAMPercentage=75.0", "-jar", "app.jar"]

@@ -74,6 +74,6 @@ export const usePlayerStore = defineStore('player', {
     },
     isFavorite(t: Track) { return this.favoriteOverrides[String(t.id)] ?? !!t.favorite },
     clearQueue() { this.reset() },
-    reset() { this.track = null; this.queue = []; this.currentIndex = -1; this.playing = false; this.current = 0; this.duration = 0; this.error = '' },
+    reset() { this.track = null; this.queue = []; this.currentIndex = -1; this.playing = false; this.current = 0; this.duration = 0; this.error = ''; this.favoriteOverrides = {} },
   },
 })
